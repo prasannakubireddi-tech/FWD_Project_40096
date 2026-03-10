@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Login</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #f0f2f5; }
+        .card { background: white; padding: 2.5rem; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); width: 320px; text-align: center; }
+        h2 { color: #333; margin-bottom: 1.5rem; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        button { width: 100%; padding: 12px; background: #039be5; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 10px; transition: background 0.3s; }
+        button:hover { background: #0277bd; }
+        .footer-text { margin-top: 20px; font-size: 0.9rem; color: #666; }
+        .footer-text a { color: #039be5; text-decoration: none; font-weight: bold; }
+        .footer-text a:hover { text-decoration: underline; }
+        .error { color: #d32f2f; font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Login</h2>
+    <input type="email" id="loginEmail" placeholder="Email Address" required>
+    <input type="password" id="loginPassword" placeholder="Password" required>
+    <button id="loginBtn">Sign In</button>
+    
+    <p class="error" id="errorMessage"></p>
+
+    <div class="footer-text">
+        Don't have an account? <br>
+        <a href="Signup.html">Create an account here</a>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyBhClj8fzS7cqr3m6GtPamIGP8rNmvMbCY",
+        authDomain: "quiz-kp-86.firebaseapp.com",
+        databaseURL: "https://quiz-kp-86-default-rtdb.firebaseio.com/", // Added for Realtime Database consistency
+        projectId: "quiz-kp-86",
+        storageBucket: "quiz-kp-86.firebasestorage.app",
+        messagingSenderId: "465808287838",
+        appId: "1:465808287838:web:ea20922ce44ee2409daccf",
+        measurementId: "G-TZCP399DFL"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    const loginBtn = document.getElementById('loginBtn');
+    const errorMsg = document.getElementById('errorMessage');
+
+    // Automatically redirect if already logged in
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            window.location.href = "Main.html";
+        }
+    });
+
+    loginBtn.addEventListener('click', async () => {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+
+        errorMsg.innerText = ""; 
+
+        if(!email || !password) {
+            errorMsg.innerText = "Please fill in all fields.";
+            return;
+        }
+
+        try {
+            const userCredential = await signInWithEmailAndPassword(auth, email, password);
+            // If sign-in is successful, the onAuthStateChanged listener above 
+            // will automatically trigger and redirect to Main.html.
+            // But we can also do it explicitly here:
+            window.location.href = "Main.html";
+            
+        } catch (error) {
+            if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+                errorMsg.innerText = "Invalid email or password.";
+            } else if (error.code === 'auth/user-not-found') {
+                errorMsg.innerText = "No account found with this email.";
+            } else {
+                errorMsg.innerText = "Login failed: " + error.message;
+            }
+        }
+    });
+</script>
+
+</body>
+</html>

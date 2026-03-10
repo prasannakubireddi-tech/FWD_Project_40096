@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Quiz - Teacher Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h2 { color: #1a73e8; margin-top: 0; border-bottom: 2px solid #e8f0fe; padding-bottom: 10px; }
+        .quiz-header-input { width: 100%; padding: 15px; margin-bottom: 25px; border: 2px solid #dfe1e5; border-radius: 8px; font-size: 20px; outline: none; transition: border-color 0.3s; }
+        .quiz-header-input:focus { border-color: #1a73e8; }
+        .question-block { background: #f8f9fa; border: 1px solid #dadce0; padding: 20px; margin-bottom: 20px; border-radius: 8px; position: relative; }
+        .question-block::before { content: "Question Item"; font-size: 12px; font-weight: bold; color: #70757a; position: absolute; top: -10px; left: 15px; background: white; padding: 0 5px; }
+        input[type="text"], input[type="number"] { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .btn-add { background: #34a853; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; margin-bottom: 20px; }
+        .btn-add:hover { background: #2d9249; }
+        .btn-publish { background: #1a73e8; color: white; border: none; width: 100%; padding: 16px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: background 0.3s; }
+        .btn-publish:hover { background: #1557b0; }
+        #statusMsg { text-align: center; margin-top: 20px; font-weight: bold; min-height: 1.5em; }
+        .error { color: #d93025; }
+        .success { color: #188038; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Teacher Panel: Create Quiz</h2>
+    <input type="text" id="quizTitle" class="quiz-header-input" placeholder="Enter Quiz Title (e.g. General Science)">
+    
+    <div id="questionsWrapper">
+        </div>
+
+    <button class="btn-add" id="addQuestionBtn">+ Add New Question</button>
+    <button class="btn-publish" id="publishBtn">Publish to Firestore</button>
+    
+    <p id="statusMsg"></p>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // Your confirmed Firebase configuration
+    const firebaseConfig = {
+        apiKey: "AIzaSyBhClj8fzS7cqr3m6GtPamIGP8rNmvMbCY",
+        authDomain: "quiz-kp-86.firebaseapp.com",
+        projectId: "quiz-kp-86",
+        storageBucket: "quiz-kp-86.firebasestorage.app",
+        messagingSenderId: "465808287838",
+        appId: "1:465808287838:web:ea20922ce44ee2409daccf",
+        measurementId: "G-TZCP399DFL"
+    };
+
+    // Initialize Firebase & Firestore
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const questionsWrapper = document.getElementById('questionsWrapper');
+    const addBtn = document.getElementById('addQuestionBtn');
+    const publishBtn = document.getElementById('publishBtn');
+    const statusMsg = document.getElementById('statusMsg');
+
+    // Function to add a question UI block
+    function createQuestionBlock() {
+        const div = document.createElement('div');
+        div.className = 'question-block';
+        div.innerHTML = `
+            <input type="text" class="q-text" placeholder="Type the question here..." required>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <input type="text" class="q-opt" placeholder="Option 0" required>
+                <input type="text" class="q-opt" placeholder="Option 1" required>
+                <input type="text" class="q-opt" placeholder="Option 2" required>
+                <input type="text" class="q-opt" placeholder="Option 3" required>
+            </div>
+            <label style="font-size: 13px; color: #555;">Correct Option Number (0 to 3):</label>
+            <input type="number" class="q-correct" min="0" max="3" value="0" required>
+        `;
+        questionsWrapper.appendChild(div);
+    }
+
+    // Initialize with one question
+    createQuestionBlock();
+
+    addBtn.addEventListener('click', createQuestionBlock);
+
+    publishBtn.addEventListener('click', async () => {
+        const title = document.getElementById('quizTitle').value.trim();
+        const questionDivs = document.querySelectorAll('.question-block');
+        const questionsArray = [];
+
+        if (!title) {
+            statusMsg.className = "error";
+            statusMsg.innerText = "Please provide a title for the quiz.";
+            return;
+        }
+
+        // Gather all questions from the UI
+        questionDivs.forEach(block => {
+            const text = block.querySelector('.q-text').value;
+            const options = Array.from(block.querySelectorAll('.q-opt')).map(input => input.value);
+            const correctIndex = block.querySelector('.q-correct').value;
+            
+            if(text && options[0]) {
+                questionsArray.push({
+                    question: text,
+                    options: options,
+                    correctAnswer: parseInt(correctIndex)
+                });
+            }
+        });
+
+        if (questionsArray.length === 0) {
+            alert("Please add at least one question with text.");
+            return;
+        }
+
+        try {
+            statusMsg.className = "";
+            statusMsg.innerText = "⏳ Connecting to Firestore Database...";
+            publishBtn.disabled = true;
+
+            // Save to "quizzes" collection
+            const docRef = await addDoc(collection(db, "quizzes"), {
+                quizTitle: title,
+                questions: questionsArray,
+                createdAt: serverTimestamp()
+            });
+
+            console.log("Document saved with ID: ", docRef.id);
+            statusMsg.className = "success";
+            statusMsg.innerText = "✅ Quiz Published! Redirecting...";
+
+            setTimeout(() => {
+                window.location.href = "Main.html";
+            }, 1500);
+
+        } catch (error) {
+            publishBtn.disabled = false;
+            console.error("Firestore Error:", error);
+            statusMsg.className = "error";
+            
+            // Helpful error messages
+            if (error.message.includes("permission-denied")) {
+                statusMsg.innerText = "❌ Permission Denied! Update your Firestore Rules to 'allow write: if true'.";
+            } else {
+                statusMsg.innerText = "❌ Error: " + error.message;
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
